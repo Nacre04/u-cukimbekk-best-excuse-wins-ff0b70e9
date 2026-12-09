@@ -5,7 +5,7 @@
 // with no trailing newline, and checks it against the competition gate
 // (UTF-8 text, 1 to 140 characters, not only white space) before writing.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ENTRY =
@@ -25,6 +25,9 @@ function main(): void {
   if (ENTRY.trim().length === 0) {
     throw new Error("entry is only white space");
   }
+  if (ENTRY.includes("\n") || ENTRY.includes("\r")) {
+    throw new Error("entry must be a single line (no newline or carriage return)");
+  }
   if (!ENTRY.includes("deadline")) {
     throw new Error("entry is not an excuse about a missed deadline");
   }
@@ -33,6 +36,15 @@ function main(): void {
   mkdirSync(outDir, { recursive: true });
   const outPath = join(outDir, "entry.txt");
   writeFileSync(outPath, ENTRY, "utf8"); // no trailing newline
+  chmodSync(outPath, 0o644); // deterministic file mode
+  // Round-trip verification: re-read the file and fail if it is not
+  // byte-for-byte the entry (guards against truncated/partial writes).
+  const written = readFileSync(outPath, "utf8");
+  if (written !== ENTRY) {
+    throw new Error(
+      `round-trip verification failed: file holds ${[...written].length} characters, expected ${chars.length}`,
+    );
+  }
   console.log(`wrote ${chars.length} characters to ${outPath}`);
 }
 
